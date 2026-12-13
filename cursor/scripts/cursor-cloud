@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Start a Cursor cloud agent on this repository and stream what it says.
+
+    scripts/cursor-cloud "Run bash ~/.heimdall/status.sh and show its output"
+
+The API key comes from $CURSOR_API_KEY or ~/.config/cursor-api-key. The
+repository is this checkout's origin, on its current branch (override with
+--repo and --ref). Prints the agent's status as it changes, then its replies,
+and exits when the agent finishes.
+"""
+
+import argparse
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+API = "https://api.cursor.com"
+DIM, BOLD, GREEN, CYAN, RESET = "\x1b[2m", "\x1b[1m", "\x1b[1;32m", "\x1b[36m", "\x1b[0m"
+
+
+def key() -> str:
+    k = os.environ.get("CURSOR_API_KEY")
+    if not k:
+        path = os.path.expanduser("~/.config/cursor-api-key")
+        with open(path) as f:
+            k = f.read()
+    return k.strip()
+
+
+def call(method: str, path: str, body: dict | None = None) -> dict:
+    req = urllib.request.Request(API + path, method=method,
+                                 data=json.dumps(body).encode() if body is not None else None)
+    req.add_header("Authorization", "Basic " + base64.b64encode((key() + ":").encode()).decode())
+    if body is not None:
+        req.add_header("Content-Type", "application/json")
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True).stdout.strip()
+
+
+def origin_https() -> str:
+    url = git("config", "--get", "remote.origin.url")
+    m = re.match(r"^(?:git@|ssh://git@)([^:/]+)[:/](.+?)(?:\.git)?$", url)
+    return f"https://{m.group(1)}/{m.group(2)}" if m else re.sub(r"\.git$", "", url)
+
+
+def show(text: str) -> None:
+    """A reply: code blocks as they are, prose dimmed less."""
+    in_code = False
+    for line in text.splitlines():
+        if line.startswith("```"):
+            in_code = not in_code
+            continue
+        print(("  " + line) if in_code else line, flush=True)
+        time.sleep(0.02)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("prompt")
+    ap.add_argument("--repo", default=None)
+    ap.add_argument("--ref", default=None)
+    args = ap.parse_args()
+    repo = args.repo or origin_https()
+    ref = args.ref or git("rev-parse", "--abbrev-ref", "HEAD") or "main"
+
+    agent = call("POST", "/v0/agents", {"prompt": {"text": args.prompt},
+                                         "source": {"repository": repo, "ref": ref}})
+    print(f"{DIM}cloud agent {agent['id']} on {repo.split('github.com/')[-1]}@{ref}{RESET}", flush=True)
+    status, seen = None, 0
+    while True:
+        a = call("GET", f"/v0/agents/{agent['id']}")
+        done = a["status"] in ("FINISHED", "ERROR", "EXPIRED")
+        if a["status"] != status and not done:
+            status = a["status"]
+            print(f"{CYAN}{status.lower()}{RESET}", flush=True)
+        try:
+            msgs = call("GET", f"/v0/agents/{agent['id']}/conversation").get("messages", [])
+        except urllib.error.HTTPError:
+            msgs = []
+        for m in msgs[seen:]:
+            if m.get("type") == "assistant_message":
+                show(m.get("text", ""))
+        seen = len(msgs)
+        if done:
+            status = a["status"]
+            print(f"{CYAN}{status.lower()}{RESET}", flush=True)
+            return 0 if status == "FINISHED" else 1
+        time.sleep(2)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

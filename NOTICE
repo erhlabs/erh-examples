@@ -1,0 +1,9 @@
+ERH Agent Monitor examples
+Copyright 2026 Ryan Hasmat, operating as ERH Labs
+
+The example scripts and sample code in this repository are licensed under
+the Apache License, Version 2.0 (see LICENSE).
+
+The ERH Agent Monitor agent that these examples download and run is
+proprietary software of ERH Labs. It is not included in this repository,
+is not licensed under the Apache License, and is governed by its own terms.

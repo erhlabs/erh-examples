@@ -1,0 +1,18 @@
+# Demo enforcement policy, applied only with ERH_DEMO=1: block netcat, so an
+# agent that reaches for it is stopped in the kernel and has to use another tool.
+mode: enforce
+exec_rules:
+  - id: demo_block_netcat
+    name: Block netcat on agent hosts
+    description: Coding agents don't need raw sockets; netcat is a common exfiltration and reverse-shell tool
+    action: block
+    severity: high
+    conditions:
+      executable_patterns: [nc, ncat, netcat]
+      parent_patterns: []
+      container_only: false
+      uids: []
+      exclude_paths: []
+file_rules: []
+network_rules: []
+exec_allowlist: [/sbin/init, /lib/systemd/systemd, /usr/lib/systemd/systemd]

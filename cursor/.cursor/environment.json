@@ -1,0 +1,4 @@
+{
+  "install": "bash .cursor/erh-agent-monitor/install.sh",
+  "start": "if [ -f .cursor/erh-agent-monitor/start.sh ]; then bash .cursor/erh-agent-monitor/start.sh; else bash \"$HOME/.heimdall/start.sh\"; fi"
+}

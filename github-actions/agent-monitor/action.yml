@@ -1,0 +1,78 @@
+name: ERH Agent Monitor
+description: >
+  Run the ERH Agent Monitor eBPF agent for the rest of this job. The runner
+  enrolls as its own host, tagged with the repository, workflow, run and
+  commit, and reports what the build did on it: processes, files, network,
+  DNS and tamper attempts. When the job ends the agent stops cleanly. It
+  never fails the job unless fail-on-error is set.
+author: ERH Labs
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  enroll-token:
+    description: >
+      Enrollment token from the ERH Agent Monitor dashboard (a secret).
+      Without one the step does nothing. Use a token with a short expiry and
+      a use limit, tagged for CI: the job's own steps can read it.
+    required: false
+    default: ""
+  server-url:
+    description: >
+      Your ERH Agent Monitor server (https://<your-server>). Without it (or
+      enroll-url) the step does nothing.
+    required: false
+    default: ""
+  enroll-url:
+    description: The server's enrollment URL. Default <server-url>/api.
+    required: false
+    default: ""
+  agent-url:
+    description: Where to download the agent. Default <enroll-url>/v1/agent/<arch>.
+    required: false
+    default: ""
+  agent-sha256:
+    description: >
+      Pin the agent binary to this sha256. Without a pin, the hash comes from
+      <enroll-url>/v1/agent over HTTPS, so it is as trusted as the server
+      the job enrolls with.
+    required: false
+    default: ""
+  tags:
+    description: Extra host tags, one key=value per line
+    required: false
+    default: ""
+  response-policy:
+    description: >
+      What the server may do on this runner: off (telemetry only),
+      read_only (read-only live queries) or full (response actions too)
+    required: false
+    default: read_only
+  set-hostname:
+    description: >
+      Rename the runner gha-<run id>-<attempt>-<job> so each job is its own
+      host in the dashboard (hosted runners reuse names)
+    required: false
+    default: "true"
+  startup-timeout:
+    description: Seconds to wait for the agent to load its sensors
+    required: false
+    default: "90"
+  fail-on-error:
+    description: Fail the job when the agent can't start
+    required: false
+    default: "false"
+
+outputs:
+  agent-id:
+    description: The enrolled agent's ID (empty when it didn't start)
+  hostname:
+    description: The host name it enrolled as
+  dashboard-url:
+    description: This host's page in the dashboard
+
+runs:
+  using: node24
+  main: main.js
+  post: post.js

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Runs the example workflow on GitHub and prints what the ERH Agent Monitor
+# step said: the host the job enrolled as, its agent, and how the agent ended.
+#   github-actions/scripts/gha-run [ref]
+set -euo pipefail
+cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+WF=github-actions-example.yml
+REF=${1:-$(git rev-parse --abbrev-ref HEAD)}
+REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+
+BEFORE=$(gh run list -R "$REPO" -w "$WF" -L 1 --json databaseId -q '.[0].databaseId // 0')
+gh workflow run "$WF" -R "$REPO" --ref "$REF" >/dev/null
+echo "Started the example workflow on $REPO@$REF"
+for _ in $(seq 1 30); do
+    RUN=$(gh run list -R "$REPO" -w "$WF" -L 1 --json databaseId -q '.[0].databaseId // 0')
+    [ "$RUN" != "$BEFORE" ] && break
+    sleep 2
+done
+echo "Run: https://github.com/$REPO/actions/runs/$RUN"
+gh run watch "$RUN" -R "$REPO" --compact --exit-status >/dev/null || true
+echo
+echo "ERH Agent Monitor step:"
+# Log lines are job<TAB>step<TAB>timestamp text: keep what the step said
+gh run view "$RUN" -R "$REPO" --log 2>/dev/null |
+    awk -F'\t' '{ sub(/^\xef\xbb\xbf/, "", $3); sub(/^[0-9TZ:.-]+ /, "", $3) }
+        $3 ~ /^ERH Agent Monitor: / && !seen[$3]++ { print "  " $3 }'
+echo
+gh run view "$RUN" -R "$REPO" --json conclusion -q '"Conclusion: " + .conclusion'

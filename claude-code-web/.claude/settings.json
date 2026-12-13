@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"$CLAUDE_CODE_REMOTE\" = \"true\" ] && timeout 90 bash \"$CLAUDE_PROJECT_DIR/.claude/erh-agent-monitor/start.sh\" >/dev/null 2>&1; true"
+          }
+        ]
+      }
+    ]
+  }
+}

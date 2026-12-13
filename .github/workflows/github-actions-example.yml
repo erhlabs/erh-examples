@@ -1,0 +1,48 @@
+name: GitHub Actions example
+
+# Builds the sample package in github-actions/ with ERH Agent Monitor
+# watching the job. Needs the HEIMDALL_ENROLL_TOKEN secret and the
+# ERH_SERVER_URL variable; without the secret (pull requests from forks)
+# the agent step does nothing and the build runs as usual.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: github-actions
+    steps:
+      # The action is in this repository, so it needs the checkout first.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Next, so it watches the rest of the job.
+      - name: ERH Agent Monitor
+        id: agent-monitor
+        uses: ./github-actions/agent-monitor
+        with:
+          enroll-token: ${{ secrets.HEIMDALL_ENROLL_TOKEN }}
+          server-url: ${{ vars.ERH_SERVER_URL }}
+          # The release the server serves; update it from <server>/api/v1/agent
+          agent-sha256: 92ac30c6479cf5fc92d86a9d58d07b82ae8f133c84044e36ed03ab4a9566aa61
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e '.[test]'
+      - name: Test
+        run: pytest -q
+      - name: Build
+        run: |
+          pip install build
+          python -m build
