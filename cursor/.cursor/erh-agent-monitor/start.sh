@@ -56,7 +56,11 @@ install -d -m 0700 "$WORK" "$WORK/state"
 AGENT="$HOME_DIR/heimdall-agent"
 # A cached copy is used only if it matches the pin (no output either way)
 if [ ! -f "$AGENT" ] || ! echo "$HEIMDALL_AGENT_SHA256  $AGENT" | sha256sum -c --status 2>/dev/null; then
-  curl -fsSL --retry 3 -o "$WORK/heimdall-agent" "$HEIMDALL_AGENT_URL" || { echo "agent download failed"; exit 0; }
+  # The server serves the agent only with the enrollment token: a header in
+  # a curl config file, never on the command line or in the URL
+  (umask 077; printf 'header = "Authorization: Bearer %s"\n' "$(printf '%s' "$HEIMDALL_ENROLL_TOKEN" | tr -cd 'A-Za-z0-9_-')" >"$WORK/curl-auth")
+  curl -fsSL --retry 3 -K "$WORK/curl-auth" -o "$WORK/heimdall-agent" "$HEIMDALL_AGENT_URL" || { rm -f "$WORK/curl-auth"; echo "agent download failed"; exit 0; }
+  rm -f "$WORK/curl-auth"
   AGENT="$WORK/heimdall-agent"
   echo "$HEIMDALL_AGENT_SHA256  $AGENT" | sha256sum -c --quiet || { echo "agent sha256 mismatch: not running it"; exit 0; }
   chmod 0755 "$AGENT"

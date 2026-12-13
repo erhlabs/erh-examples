@@ -84,4 +84,5 @@ meant for demonstrations, not everyday use:
 - **Hosts go offline when sessions end.** Each new session enrolls as a new
   host and stays in the dashboard as offline afterwards.
 - **The agent pin follows the server.** When the server ships a new agent,
-  update `HEIMDALL_AGENT_SHA256` in `agent.conf` from `<server>/api/v1/agent`.
+  update `HEIMDALL_AGENT_SHA256` in `agent.conf` from `<server>/api/v1/agent`
+  (it needs the enrollment token; see the top-level README).

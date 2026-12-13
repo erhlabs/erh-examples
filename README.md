@@ -45,6 +45,15 @@ stops matching and the example refuses to run it. Copy the new `sha256`
 from `<server>/api/v1/agent` into `agent.conf` (Cursor, Claude Code) or the
 workflow's `agent-sha256` (GitHub Actions).
 
+The server hands out the agent only to callers with credentials, so the
+examples send the enrollment token as an `Authorization: Bearer` header
+(never in the URL). To read the manifest yourself, do the same with the
+token in a file:
+
+```bash
+printf 'header = "Authorization: Bearer %s"\n' "$(cat enroll-token)" | curl -fsS -K - <server>/api/v1/agent
+```
+
 ## License
 
 The example scripts and sample code in this repository are licensed under

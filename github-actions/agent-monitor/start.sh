@@ -48,15 +48,21 @@ umask 077
 # The token first, so it is off stdin whatever happens next
 cat >"$WORK/enroll-token"
 [ -s "$WORK/enroll-token" ] || { log "empty enroll token"; exit 1; }
+# The server serves the agent with the enrollment token: in a curl config
+# file (0600, umask above), never on the command line or in the URL
+printf 'header = "Authorization: Bearer %s"\n' "$(tr -cd 'A-Za-z0-9_-' <"$WORK/enroll-token")" >"$WORK/curl-auth"
+# Only to the server itself: an agent-url elsewhere (a mirror) doesn't get it
+AGENT_AUTH=/dev/null
+case "$AGENT_URL" in "$ENROLL_URL"/*) AGENT_AUTH=$WORK/curl-auth ;; esac
 
 if [ -z "$SHA" ]; then
     # No pin: the server says which release it serves
-    SHA=$(curl -fsS --retry 3 "$ENROLL_URL/v1/agent" |
+    SHA=$(curl -fsS --retry 3 -K "$WORK/curl-auth" "$ENROLL_URL/v1/agent" |
         python3 -c 'import json,sys; a=sys.argv[1]; print(next(x["sha256"] for x in json.load(sys.stdin)["artifacts"] if x["arch"]==a))' "$ARCH") ||
         { log "can't read the agent release from the server"; exit 1; }
     log "agent sha256 $SHA (from the server; set agent-sha256 to pin it)"
 fi
-curl -fsSL --retry 3 -o "$WORK/heimdall-agent" "$AGENT_URL" || { log "agent download failed"; exit 1; }
+curl -fsSL --retry 3 -K "$AGENT_AUTH" -o "$WORK/heimdall-agent" "$AGENT_URL" || { log "agent download failed"; exit 1; }
 echo "$SHA  $WORK/heimdall-agent" | sha256sum -c --quiet || { log "agent sha256 mismatch: not running it"; exit 1; }
 chmod 0700 "$WORK/heimdall-agent"
 

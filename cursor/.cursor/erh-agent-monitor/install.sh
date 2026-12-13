@@ -16,7 +16,19 @@ if [ -z "${HEIMDALL_AGENT_URL:-}" ]; then
   echo "ERH Agent Monitor: no ERH_SERVER_URL set; not downloading the agent" >&2
   exit 0
 fi
-if curl -fsSL --retry 3 -o "$HOME_DIR/heimdall-agent.tmp" "$HEIMDALL_AGENT_URL" &&
+if [ -z "${HEIMDALL_ENROLL_TOKEN:-}" ]; then
+  # The server serves the agent only with the token; start.sh, which has
+  # the runtime secret, downloads it instead
+  echo "ERH Agent Monitor: no HEIMDALL_ENROLL_TOKEN while building; start.sh downloads the agent" >&2
+  exit 0
+fi
+# The token goes in a header from a curl config file, never on the command
+# line or in the URL
+CURL_AUTH="$(mktemp)"
+trap 'rm -f "$CURL_AUTH"' EXIT
+chmod 0600 "$CURL_AUTH"
+printf 'header = "Authorization: Bearer %s"\n' "$(printf '%s' "$HEIMDALL_ENROLL_TOKEN" | tr -cd 'A-Za-z0-9_-')" >"$CURL_AUTH"
+if curl -fsSL --retry 3 -K "$CURL_AUTH" -o "$HOME_DIR/heimdall-agent.tmp" "$HEIMDALL_AGENT_URL" &&
    echo "$HEIMDALL_AGENT_SHA256  $HOME_DIR/heimdall-agent.tmp" | sha256sum -c --quiet; then
   mv "$HOME_DIR/heimdall-agent.tmp" "$HOME_DIR/heimdall-agent"
   chmod 0755 "$HOME_DIR/heimdall-agent"
