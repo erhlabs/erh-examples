@@ -33,7 +33,7 @@ jobs:
           enroll-token: ${{ secrets.HEIMDALL_ENROLL_TOKEN }}
           server-url: ${{ vars.ERH_SERVER_URL }}
           # The release the server serves; update it from <server>/api/v1/agent
-          agent-sha256: 92ac30c6479cf5fc92d86a9d58d07b82ae8f133c84044e36ed03ab4a9566aa61
+          agent-sha256: 652b8ac52a647a3fb08e66f271e4f47905f54221c2d266dc9b3b1e9b9238dbb9
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
