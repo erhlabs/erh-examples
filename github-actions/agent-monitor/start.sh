@@ -39,31 +39,35 @@ if [ -f "$WORK/agent.pid" ] && kill -0 "$(cat "$WORK/agent.pid")" 2>/dev/null ||
     exit 0
 fi
 
-ARCH=$(uname -m)
 ENROLL_URL=${HEIMDALL_ENROLL_URL%/}
-AGENT_URL=${HEIMDALL_AGENT_URL:-$ENROLL_URL/v1/agent/$ARCH}
-SHA=${HEIMDALL_AGENT_SHA256:-}
+HERE=$(cd "$(dirname "$0")" && pwd)
 install -d -m 0700 "$WORK" "$WORK/state"
 umask 077
 # The token first, so it is off stdin whatever happens next
 cat >"$WORK/enroll-token"
 [ -s "$WORK/enroll-token" ] || { log "empty enroll token"; exit 1; }
-# The server serves the agent with the enrollment token: in a curl config
-# file (0600, umask above), never on the command line or in the URL
-printf 'header = "Authorization: Bearer %s"\n' "$(tr -cd 'A-Za-z0-9_-' <"$WORK/enroll-token")" >"$WORK/curl-auth"
-# Only to the server itself: an agent-url elsewhere (a mirror) doesn't get it
-AGENT_AUTH=/dev/null
-case "$AGENT_URL" in "$ENROLL_URL"/*) AGENT_AUTH=$WORK/curl-auth ;; esac
-
-if [ -z "$SHA" ]; then
-    # No pin: the server says which release it serves
-    SHA=$(curl -fsS --retry 3 -K "$WORK/curl-auth" "$ENROLL_URL/v1/agent" |
-        python3 -c 'import json,sys; a=sys.argv[1]; print(next(x["sha256"] for x in json.load(sys.stdin)["artifacts"] if x["arch"]==a))' "$ARCH") ||
-        { log "can't read the agent release from the server"; exit 1; }
-    log "agent sha256 $SHA (from the server; set agent-sha256 to pin it)"
+# The agent, checked against the release's signed SHA256SUMS with the
+# release key in release-key.pem (or the release-key input): whatever signed
+# release the server serves now, so a server deploy needs no change here.
+# agent-sha256 pins it further. The token goes to fetch-agent.sh as a file,
+# and from there to curl as a config file: never on a command line. Its
+# messages name paths on the server, never the server's address.
+FETCH=(--url "$ENROLL_URL" -o "$WORK/heimdall-agent" --token-file "$WORK/enroll-token")
+[ -z "${HEIMDALL_AGENT_URL:-}" ] || FETCH+=(--agent-url "$HEIMDALL_AGENT_URL")
+[ -z "${HEIMDALL_AGENT_SHA256:-}" ] || FETCH+=(--sha256 "$HEIMDALL_AGENT_SHA256")
+if [ -n "${HEIMDALL_RELEASE_KEY:-}" ]; then
+    printf '%s\n' "$HEIMDALL_RELEASE_KEY" >"$WORK/release-key.pem"
+    FETCH+=(--release-key "$WORK/release-key.pem")
 fi
-curl -fsSL --retry 3 -K "$AGENT_AUTH" -o "$WORK/heimdall-agent" "$AGENT_URL" || { log "agent download failed"; exit 1; }
-echo "$SHA  $WORK/heimdall-agent" | sha256sum -c --quiet || { log "agent sha256 mismatch: not running it"; exit 1; }
+set +e
+sh "$HERE/fetch-agent.sh" "${FETCH[@]}" 2>&1 | sed 's/^fetch-agent: /ERH Agent Monitor: /'
+FETCHED=${PIPESTATUS[0]}
+set -e
+if [ "$FETCHED" -ne 0 ]; then
+    rm -f "$WORK/enroll-token"
+    log "no agent: see the line above"
+    exit 1
+fi
 chmod 0700 "$WORK/heimdall-agent"
 
 # Per-job host name: hosted runners reuse theirs

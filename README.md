@@ -16,7 +16,7 @@ places where you can't install a service the usual way:
 | [`github-actions/`](github-actions/) | GitHub Actions jobs | a local action, one step after `actions/checkout` |
 
 Each example downloads the agent from your ERH Agent Monitor server, checks
-it against a pinned sha256 before running it, and enrolls with a token that
+it against the release's signed checksums before running it, and enrolls with a token that
 comes only from the platform's secret store. Without the token nothing
 starts and the session or job runs as usual.
 
@@ -37,13 +37,23 @@ variables still carry their earlier technical names (`heimdall-agent`,
 `HEIMDALL_*` variables). They'll be renamed in a later release, with the
 old names kept as aliases, and these examples will follow.
 
-## Updating the agent pin
+## How the agent is checked
 
-Every example pins the agent release by sha256 (currently release
-`91e0aa37`, `92ac30c6…aa61`). When your server ships a new agent, the old pin
-stops matching and the example refuses to run it. Copy the new `sha256`
-from `<server>/api/v1/agent` into `agent.conf` (Cursor, Claude Code) or the
-workflow's `agent-sha256` (GitHub Actions).
+Every example runs `fetch-agent.sh`, which downloads the release's
+`SHA256SUMS`, its ed25519 signature and its `RELEASE` metadata from your
+server, checks the signature against the release public key in
+`release-key.pem` (next to the script), and runs the agent only if its sha256
+is the one that signed list gives. So when the server ships a new release,
+the examples pick it up with nothing to edit, and a binary or checksum list
+that isn't signed with that key is refused (`fetch-agent: REFUSED: ...` in
+the log). The key changes only if ERH Labs rotates it; then replace
+`release-key.pem`.
+
+To run only one release, pin it: set `HEIMDALL_AGENT_SHA256` in `agent.conf`
+(Cursor, Claude Code) or `agent-sha256` in the workflow (GitHub Actions) to
+its sha256 from `<server>/api/v1/agent`. The signature is still checked, and
+when the server ships a new release, new sessions and jobs stop starting the
+agent until you update the pin.
 
 The server hands out the agent only to callers with credentials, so the
 examples send the enrollment token as an `Authorization: Bearer` header

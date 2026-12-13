@@ -29,14 +29,26 @@ inputs:
     required: false
     default: ""
   agent-url:
-    description: Where to download the agent. Default <enroll-url>/v1/agent/<arch>.
+    description: >
+      Where to download the agent binary (a mirror). Default
+      <enroll-url>/v1/agent/<arch>. It is checked against the server's
+      signed SHA256SUMS either way, and gets no token unless it is on the
+      server itself.
     required: false
     default: ""
   agent-sha256:
     description: >
-      Pin the agent binary to this sha256. Without a pin, the hash comes from
-      <enroll-url>/v1/agent over HTTPS, so it is as trusted as the server
-      the job enrolls with.
+      Optional strict pin. The agent is always checked against the
+      release's signed SHA256SUMS (release-key); with a pin it must also be
+      exactly this sha256, so a server deploy of a new release stops the
+      agent from starting until the pin is updated. Empty: run whatever
+      signed release the server serves.
+    required: false
+    default: ""
+  release-key:
+    description: >
+      The release public key (PEM) the agent's signed SHA256SUMS must
+      verify with. Default: release-key.pem next to this action.
     required: false
     default: ""
   tags:

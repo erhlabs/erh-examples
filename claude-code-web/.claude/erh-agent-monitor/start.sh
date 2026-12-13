@@ -26,7 +26,7 @@ exec >>"$LOG" 2>&1
 if [ "$(id -u)" -ne 0 ]; then
   # This checkout's scripts, not the snapshot's copies, which date from the
   # last environment build
-  cp "$HERE/status.sh" "$HERE/agent.conf" "$HOME_DIR/" 2>/dev/null || true
+  cp "$HERE/status.sh" "$HERE/agent.conf" "$HERE/fetch-agent.sh" "$HERE/release-key.pem" "$HOME_DIR/" 2>/dev/null || true
   exec sudo -n -E HEIMDALL_HOME="$HOME_DIR" HEIMDALL_CLAUDE_SESSION="$HEIMDALL_CLAUDE_SESSION" bash "$0" "$@"
 fi
 echo "== $(date -u +%FT%TZ) ERH Agent Monitor start"
@@ -58,7 +58,7 @@ if [ -z "${HEIMDALL_ENROLL_TOKEN:-}" ]; then
   echo "no HEIMDALL_ENROLL_TOKEN secret: not starting the agent"
   exit 0
 fi
-if [ -z "${HEIMDALL_ENROLL_URL:-}" ] || [ -z "${HEIMDALL_AGENT_URL:-}" ]; then
+if [ -z "${HEIMDALL_ENROLL_URL:-}" ]; then
   echo "no ERH_SERVER_URL set: not starting the agent"
   exit 0
 fi
@@ -99,16 +99,20 @@ install -d -m 0700 "$WORK" "$WORK/state"
 printf '%s' "$HEIMDALL_CLAUDE_SESSION" >"$WORK/claude-session"
 
 AGENT="$WORK/heimdall-agent"
-# A cached copy is used only if it matches the pin (no output either way)
-if [ ! -f "$AGENT" ] || ! echo "$HEIMDALL_AGENT_SHA256  $AGENT" | sha256sum -c --status 2>/dev/null; then
-  # The server serves the agent only with the enrollment token: a header in
-  # a curl config file, never on the command line or in the URL
-  (umask 077; printf 'header = "Authorization: Bearer %s"\n' "$(printf '%s' "$HEIMDALL_ENROLL_TOKEN" | tr -cd 'A-Za-z0-9_-')" >"$WORK/curl-auth")
-  curl -fsSL --retry 3 -K "$WORK/curl-auth" -o "$AGENT" "$HEIMDALL_AGENT_URL" || { rm -f "$WORK/curl-auth"; echo "agent download failed"; exit 0; }
-  rm -f "$WORK/curl-auth"
-  echo "$HEIMDALL_AGENT_SHA256  $AGENT" | sha256sum -c --quiet || { echo "agent sha256 mismatch: not running it"; exit 0; }
-  chmod 0755 "$AGENT"
+# The agent, checked against the release's signed SHA256SUMS by
+# fetch-agent.sh (with the release key in release-key.pem): whatever signed
+# release the server serves now, so a server deploy needs no change here.
+# HEIMDALL_AGENT_SHA256 in agent.conf pins it further. A copy from an
+# earlier start (a resumed session) is used if it is that release.
+# The token goes to curl in a 0600 config file, never on the command line.
+(umask 077; printf '%s' "$HEIMDALL_ENROLL_TOKEN" >"$WORK/fetch-token")
+if ! sh "$HERE/fetch-agent.sh" --url "$HEIMDALL_ENROLL_URL" -o "$AGENT" --cached "$AGENT" --token-file "$WORK/fetch-token" \
+    ${HEIMDALL_AGENT_SHA256:+--sha256 "$HEIMDALL_AGENT_SHA256"} ${HEIMDALL_AGENT_URL:+--agent-url "$HEIMDALL_AGENT_URL"}; then
+  rm -f "$WORK/fetch-token"
+  echo "no agent: not starting it"
+  exit 0
 fi
+rm -f "$WORK/fetch-token"
 
 # Labels for the dashboard. Each session gets its own hostname (it lives in
 # the session's own UTS namespace).

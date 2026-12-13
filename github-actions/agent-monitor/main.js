@@ -43,6 +43,7 @@ function main() {
     HEIMDALL_ENROLL_URL: enrollUrl,
     HEIMDALL_AGENT_URL: input('agent-url'),
     HEIMDALL_AGENT_SHA256: input('agent-sha256'),
+    HEIMDALL_RELEASE_KEY: input('release-key'),
     HEIMDALL_EXTRA_TAGS: input('tags'),
     HEIMDALL_RESPONSE_POLICY: input('response-policy') || 'read_only',
     HEIMDALL_SET_HOSTNAME: input('set-hostname') || 'true',
