@@ -97,3 +97,25 @@ Outputs: `agent-id`, `hostname`, `dashboard-url`.
 - **Not for `container:` jobs.** The action would run inside the container.
   Use `docker run` in a plain job instead.
 - **Pin third-party actions to commit SHAs**, as the example workflow does.
+
+## Self-hosted runners
+
+| Your runners | Do this |
+| --- | --- |
+| Ephemeral VMs (one job each) | The same step as above. The runner user needs passwordless sudo and systemd. Each job enrolls as its own host |
+| Long-lived machines | Install the agent once on the machine (**Hosts → Add agent** in the dashboard) instead. It watches every job; skip the step |
+| Actions Runner Controller (ARC) on Kubernetes | Install the agent's node DaemonSet (see the Kubernetes example). Each runner pod is attributed by pod and namespace. The step in a runner pod can't load eBPF |
+
+In a workflow for self-hosted runners only the `runs-on` changes:
+
+```yaml
+jobs:
+  build:
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - uses: actions/checkout@<sha>
+      - uses: ./.github/actions/agent-monitor
+        with:
+          enroll-token: ${{ secrets.HEIMDALL_ENROLL_TOKEN }}
+          server-url: ${{ vars.ERH_SERVER_URL }}
+```

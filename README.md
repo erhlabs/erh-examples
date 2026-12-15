@@ -13,7 +13,10 @@ places where you can't install a service the usual way:
 | --- | --- | --- |
 | [`cursor/`](cursor/) | Cursor cloud agents | `.cursor/environment.json` (`install` + `start`) |
 | [`claude-code-web/`](claude-code-web/) | Claude Code on the web | a `SessionStart` hook in `.claude/settings.json` |
-| [`github-actions/`](github-actions/) | GitHub Actions jobs | a local action, one step after `actions/checkout` |
+| [`github-actions/`](github-actions/) | GitHub Actions jobs (hosted and self-hosted runners) | a local action, one step after `actions/checkout` |
+| [`copilot/`](copilot/) | GitHub Copilot coding agent | the same action in `copilot-setup-steps.yml` |
+| [`gitlab-ci/`](gitlab-ci/) | GitLab CI jobs and Duo flows on your runners | a `before_script` line from a job template |
+| [`devcontainer/`](devcontainer/) | Dev containers and Codespaces | `postStartCommand` in `devcontainer.json` |
 
 Each example downloads the agent from your ERH Agent Monitor server, checks
 it against the release's signed checksums before running it, and enrolls with a token that

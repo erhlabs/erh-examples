@@ -1,0 +1,30 @@
+# ERH Agent Monitor in GitLab CI: every job that extends .erh-agent-monitor
+# starts the agent first, so it watches the rest of the job (the
+# before_script and script) and stops when the job's shell exits.
+#
+# Needs a runner where jobs run on a Linux VM or machine with root or
+# passwordless sudo: the shell executor, or a VM-per-job executor (custom,
+# docker-autoscaler/instance with the shell). Docker-executor jobs run in an
+# unprivileged container where eBPF can't load: install the agent on the
+# runner host instead (see README.md). GitLab.com's hosted runners are such
+# containers.
+#
+# CI/CD variables (Settings → CI/CD → Variables):
+#   HEIMDALL_ENROLL_TOKEN   masked, protected: a "CI runner" enrollment token
+#   ERH_SERVER_URL          https://<your-server>
+
+.erh-agent-monitor:
+  variables:
+    ERH_VENDOR: gitlab-ci
+    ERH_SET_HOSTNAME: "1"   # one host per job; set "0" on a long-lived shell runner
+  before_script:
+    # $$ is this job's shell: the agent stops (with a "job ended" notice) when it exits
+    - ERH_EXIT_WITH_PID=$$ bash erh-agent-monitor/start.sh
+
+test:
+  extends: .erh-agent-monitor
+  tags: [shell]          # your runner's tag
+  script:
+    - echo "the build runs here, watched"
+    - curl -fsS -o /dev/null https://example.com
+    - python3 -c 'print("hello from a build step")'
