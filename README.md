@@ -63,18 +63,3 @@ covered by that licence, and is governed by its own terms. See
 [NOTICE](NOTICE).
 
 Security issues: see [SECURITY.md](SECURITY.md).
-
-## TODO before announcing
-
-Recordings for each example, made fresh from this repository (or a scratch
-copy of it) under its final name and the ERH Agent Monitor branding, on a
-clean demo org with a neutral terminal prompt:
-
-- [ ] `cursor/`: a Cursor cloud agent starting, its `cursor-<session>` host
-  appearing in the dashboard, `status.sh` output. Record from a private
-  scratch repository with `cursor/` at its root.
-- [ ] `claude-code-web/`: a Claude Code on the web session starting, its
-  host appearing, events arriving; ideally also a resume keeping its host.
-- [ ] `github-actions/`: this repository's own workflow run via
-  `github-actions/scripts/gha-run`, the job summary, and the job's host in
-  the dashboard.
