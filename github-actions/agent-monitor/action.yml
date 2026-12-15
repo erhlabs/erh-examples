@@ -71,6 +71,17 @@ inputs:
     description: Seconds to wait for the agent to load its sensors
     required: false
     default: "90"
+  receipt:
+    description: >
+      At the end of the job, add the job's session receipt to the job summary
+      (commands, packages, destinations, sensitive reads, findings) and
+      upload it, signed by the server, as an artifact. "false" to skip.
+    required: false
+    default: "true"
+  receipt-artifact:
+    description: The receipt artifact's name. Default erh-receipt-<job>-<agent id prefix>.
+    required: false
+    default: ""
   fail-on-error:
     description: Fail the job when the agent can't start
     required: false

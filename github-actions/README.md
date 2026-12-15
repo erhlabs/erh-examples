@@ -23,7 +23,7 @@ at the root of this repository (GitHub only runs workflows from there).
 | --- | --- | --- |
 | `ERH Agent Monitor` (main) | Right after `actions/checkout` | Downloads the agent from your server (checked against the release's signed `SHA256SUMS`), renames the runner `gha-<run>-<attempt>-<job>`, tags it, enrolls with the `HEIMDALL_ENROLL_TOKEN` secret, and starts the agent as a systemd unit |
 | The build | Every later step | The agent watches them. `systemctl stop` of the agent is refused |
-| `ERH Agent Monitor` (post) | End of the job | Writes a short job summary: host, agent ID, state, blocking, sensors loaded |
+| `ERH Agent Monitor` (post) | End of the job | Writes a short job summary (host, agent ID, state, blocking, sensors loaded), then the job's **session receipt**: what it ran, installed, reached and read. The receipt is signed by your server and uploaded as an artifact (`erh-receipt-<job>-<agent>`), so you can check later that nobody changed it |
 | Job end | `Runner.Worker` exits | The agent (`--exit-with-pid`) sends a shutdown notice, "job ended", and stops. The host shows as stopped, not silent |
 
 Without the secret the step does nothing, so pull requests from forks build
