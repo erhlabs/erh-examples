@@ -1,0 +1,38 @@
+# ERH Agent Monitor for the GitHub Copilot coding agent. Copilot runs this
+# job's steps on its Actions runner before it starts work, so the agent is
+# watching everything Copilot then does: its shell commands, the packages it
+# installs, the hosts it reaches, the files it reads.
+#
+# Needs, in this repository:
+#   - the action at .github/actions/agent-monitor (copy github-actions/agent-monitor/)
+#   - Settings → Secrets and variables → Agents: the secret
+#     HEIMDALL_ENROLL_TOKEN (a "CI runner" token) and the variable
+#     ERH_SERVER_URL (https://<your-server>). Copilot gets only Agents
+#     secrets, not Actions secrets.
+# This file must be on the default branch, and the job must be called
+# copilot-setup-steps.
+name: Copilot Setup Steps
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/copilot-setup-steps.yml]
+  pull_request:
+    paths: [.github/workflows/copilot-setup-steps.yml]
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ERH Agent Monitor
+        uses: ./.github/actions/agent-monitor
+        with:
+          enroll-token: ${{ secrets.HEIMDALL_ENROLL_TOKEN }}
+          server-url: ${{ vars.ERH_SERVER_URL }}
+          tags: |
+            agent=copilot

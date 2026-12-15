@@ -18,8 +18,9 @@ repository.
 
 | Step | When | What happens |
 | --- | --- | --- |
-| `install` → [`install.sh`](.cursor/erh-agent-monitor/install.sh) | Once, when Cursor builds the environment snapshot | Copies the scripts to `~/.heimdall` and downloads the agent, checked against a pinned sha256 |
+| `install` → [`install.sh`](.cursor/erh-agent-monitor/install.sh) | Once, when Cursor builds the environment snapshot | Copies the scripts to `~/.heimdall` and downloads the agent, checked against the release's signed `SHA256SUMS` |
 | `start` → [`start.sh`](.cursor/erh-agent-monitor/start.sh) | Every time an agent session boots | Becomes root with `sudo`, writes the enroll token to a 0600 file, sets a per-session hostname, and starts the agent in the background for the life of the VM |
+| [`fetch-agent.sh`](.cursor/erh-agent-monitor/fetch-agent.sh) | Run by `start.sh` | Downloads the agent and checks it against the release's signed `SHA256SUMS` with [`release-key.pem`](.cursor/erh-agent-monitor/release-key.pem); refuses anything else |
 | [`status.sh`](.cursor/erh-agent-monitor/status.sh) | Whenever you ask | Shows whether the agent is enrolled and which sensors attached |
 
 Cursor builds the environment from the **default branch**, so the file must
@@ -79,8 +80,9 @@ for demonstrations, not everyday use:
   attach.
 - **Hosts go offline when sessions end.** Each session enrolls as a new host
   and stays in the dashboard as offline afterwards.
-- **The agent pin follows the server.** When the server ships a new agent,
-  update `HEIMDALL_AGENT_SHA256` in `agent.conf` from `<server>/api/v1/agent`
-  (it needs the enrollment token; see the top-level README).
+- **No pin to update.** The agent is checked against the release's signed
+  `SHA256SUMS` (`fetch-agent.sh`, with `release-key.pem`), so a new release
+  on the server needs no change here. `HEIMDALL_AGENT_SHA256` in
+  `agent.conf` is an optional strict pin (see the top-level README).
 - **Self-hosted machines don't read `.cursor/environment.json`.** There,
   install the agent on the machine itself.

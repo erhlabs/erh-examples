@@ -1,0 +1,23 @@
+// ERH Agent Monitor in a dev container (VS Code Dev Containers, the
+// devcontainer CLI, GitHub Codespaces). The agent runs inside this container,
+// started after each container start, and watches what happens in it: your
+// terminal, your AI coding agent, the build.
+{
+  "name": "app with ERH Agent Monitor",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  // eBPF needs a privileged container (CAP_BPF, CAP_SYS_ADMIN and the
+  // kernel's pseudo filesystems). The agent mounts what is missing.
+  "privileged": true,
+  "containerEnv": {
+    "ERH_VENDOR": "devcontainer"
+  },
+  // From your machine's environment. Not containerEnv: that would put the
+  // token in `docker inspect`. In GitHub Codespaces, delete remoteEnv and
+  // add HEIMDALL_ENROLL_TOKEN and ERH_SERVER_URL as Codespaces secrets
+  // instead: they arrive as environment variables on their own.
+  "remoteEnv": {
+    "HEIMDALL_ENROLL_TOKEN": "${localEnv:HEIMDALL_ENROLL_TOKEN}",
+    "ERH_SERVER_URL": "${localEnv:ERH_SERVER_URL}"
+  },
+  "postStartCommand": "bash .devcontainer/erh-agent-monitor/start.sh"
+}

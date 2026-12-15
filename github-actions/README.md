@@ -21,7 +21,7 @@ at the root of this repository (GitHub only runs workflows from there).
 
 | Step | When | What happens |
 | --- | --- | --- |
-| `ERH Agent Monitor` (main) | Right after `actions/checkout` | Downloads the agent from your server (sha256-checked), renames the runner `gha-<run>-<attempt>-<job>`, tags it, enrolls with the `HEIMDALL_ENROLL_TOKEN` secret, and starts the agent as a systemd unit |
+| `ERH Agent Monitor` (main) | Right after `actions/checkout` | Downloads the agent from your server (checked against the release's signed `SHA256SUMS`), renames the runner `gha-<run>-<attempt>-<job>`, tags it, enrolls with the `HEIMDALL_ENROLL_TOKEN` secret, and starts the agent as a systemd unit |
 | The build | Every later step | The agent watches them. `systemctl stop` of the agent is refused |
 | `ERH Agent Monitor` (post) | End of the job | Writes a short job summary: host, agent ID, state, blocking, sensors loaded |
 | Job end | `Runner.Worker` exits | The agent (`--exit-with-pid`) sends a shutdown notice, "job ended", and stops. The host shows as stopped, not silent |
@@ -55,7 +55,6 @@ repository.
      with:
        enroll-token: ${{ secrets.HEIMDALL_ENROLL_TOKEN }}
        server-url: ${{ vars.ERH_SERVER_URL }}
-       agent-sha256: <sha256 from <server>/api/v1/agent>
    ```
 
 4. Push, or run [`scripts/gha-run`](scripts/gha-run). It starts the example
@@ -70,8 +69,9 @@ repository.
 | `enroll-token` | | Enrollment token (a secret). Without it the step does nothing |
 | `server-url` | | Your server, `https://<your-server>` |
 | `enroll-url` | `<server-url>/api` | Enrollment URL, if it differs |
-| `agent-url` | `<enroll-url>/v1/agent/<arch>` | Where to download the agent |
-| `agent-sha256` | from the server | Pin the agent binary. Without a pin the hash comes from `<enroll-url>/v1/agent` over HTTPS |
+| `agent-url` | `<enroll-url>/v1/agent/<arch>` | Where to download the agent binary (a mirror); checked the same way |
+| `agent-sha256` | | Optional strict pin, on top of the signature check |
+| `release-key` | `release-key.pem` here | The release public key the signed `SHA256SUMS` must verify with |
 | `tags` | | Extra host tags, one `key=value` per line |
 | `response-policy` | `read_only` | `off`, `read_only` or `full` |
 | `set-hostname` | `true` | Rename the runner so each job is its own host |
@@ -97,3 +97,25 @@ Outputs: `agent-id`, `hostname`, `dashboard-url`.
 - **Not for `container:` jobs.** The action would run inside the container.
   Use `docker run` in a plain job instead.
 - **Pin third-party actions to commit SHAs**, as the example workflow does.
+
+## Self-hosted runners
+
+| Your runners | Do this |
+| --- | --- |
+| Ephemeral VMs (one job each) | The same step as above. The runner user needs passwordless sudo and systemd. Each job enrolls as its own host |
+| Long-lived machines | Install the agent once on the machine (**Hosts → Add agent** in the dashboard) instead. It watches every job; skip the step |
+| Actions Runner Controller (ARC) on Kubernetes | Install the agent's node DaemonSet (see the Kubernetes example). Each runner pod is attributed by pod and namespace. The step in a runner pod can't load eBPF |
+
+In a workflow for self-hosted runners only the `runs-on` changes:
+
+```yaml
+jobs:
+  build:
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - uses: actions/checkout@<sha>
+      - uses: ./.github/actions/agent-monitor
+        with:
+          enroll-token: ${{ secrets.HEIMDALL_ENROLL_TOKEN }}
+          server-url: ${{ vars.ERH_SERVER_URL }}
+```
